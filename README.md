@@ -66,12 +66,17 @@ npm run test:coverage
 
 ### Resultados de cobertura
 
-> Completa esta sección con los porcentajes que obtengas al ejecutar los comandos anteriores.
+| Capa     | Comando                     |
+|----------|-----------------------------|
+| Backend  | `go test ./... -cover`      |
+| Frontend | `npm run test:coverage`     |
 
-| Capa     | Comando                     | Cobertura |
-|----------|-----------------------------|-----------|
-| Backend  | `go test ./... -cover`      | _XX %_    |
-| Frontend | `npm run test:coverage`     | _XX %_    |
+
+| Capa     | Módulo                 | Cobertura |
+|----------|------------------------|-----------|
+| Backend  | `internal/calc`        | 100 %     |
+| Backend  | `internal/api`         | 96.2 %    |
+| Frontend | `src/*.ts` (All files) | 78.57 %   |
 
 ## API
 

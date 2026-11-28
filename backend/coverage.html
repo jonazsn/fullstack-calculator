@@ -1,0 +1,282 @@
+
+<!DOCTYPE html>
+<html>
+	<head>
+		<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+		<title>api: Go Coverage Report</title>
+		<style>
+			body {
+				background: black;
+				color: rgb(80, 80, 80);
+			}
+			body, pre, #legend span {
+				font-family: Menlo, monospace;
+				font-weight: bold;
+			}
+			#topbar {
+				background: black;
+				position: fixed;
+				top: 0; left: 0; right: 0;
+				height: 42px;
+				border-bottom: 1px solid rgb(80, 80, 80);
+			}
+			#content {
+				margin-top: 50px;
+			}
+			#nav, #legend {
+				float: left;
+				margin-left: 10px;
+			}
+			#legend {
+				margin-top: 12px;
+			}
+			#nav {
+				margin-top: 10px;
+			}
+			#legend span {
+				margin: 0 5px;
+			}
+			.cov0 { color: rgb(192, 0, 0) }
+.cov1 { color: rgb(128, 128, 128) }
+.cov2 { color: rgb(116, 140, 131) }
+.cov3 { color: rgb(104, 152, 134) }
+.cov4 { color: rgb(92, 164, 137) }
+.cov5 { color: rgb(80, 176, 140) }
+.cov6 { color: rgb(68, 188, 143) }
+.cov7 { color: rgb(56, 200, 146) }
+.cov8 { color: rgb(44, 212, 149) }
+.cov9 { color: rgb(32, 224, 152) }
+.cov10 { color: rgb(20, 236, 155) }
+
+		</style>
+	</head>
+	<body>
+		<div id="topbar">
+			<div id="nav">
+				<select id="files">
+				
+				<option value="file0">calculator/internal/api/handler.go (96.2%)</option>
+				
+				<option value="file1">calculator/internal/calc/calc.go (100.0%)</option>
+				
+				<option value="file2">calculator/main.go (0.0%)</option>
+				
+				</select>
+			</div>
+			<div id="legend">
+				<span>not tracked</span>
+			
+				<span class="cov0">not covered</span>
+				<span class="cov8">covered</span>
+			
+			</div>
+		</div>
+		<div id="content">
+		
+		<pre class="file" id="file0" style="display: none">// Package api expone la calculadora por HTTP/JSON.
+package api
+
+import (
+        "encoding/json"
+        "errors"
+        "net/http"
+
+        "calculator/internal/calc"
+)
+
+type request struct {
+        Operation calc.Operation `json:"operation"`
+        A         *float64       `json:"a"`
+        B         *float64       `json:"b"`
+}
+
+type response struct {
+        Result float64 `json:"result"`
+}
+
+type errorResponse struct {
+        Error string `json:"error"`
+}
+
+// NewRouter registra las rutas. Si staticDir no está vacío, también sirve el
+// frontend compilado desde ahí (lo usa la imagen de Docker).
+func NewRouter(staticDir string) http.Handler {
+        <span class="cov8" title="1">mux := http.NewServeMux()
+        mux.HandleFunc("GET /health", func(w http.ResponseWriter, _ *http.Request) </span>{
+                <span class="cov8" title="1">writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+</span>        })
+        <span class="cov8" title="1">mux.HandleFunc("POST /api/v1/calculate", calculate)
+        if staticDir != "" </span>{
+                <span class="cov0" title="0">mux.Handle("/", http.FileServer(http.Dir(staticDir)))
+</span>        }
+        <span class="cov8" title="1">return mux</span>
+}
+
+func calculate(w http.ResponseWriter, r *http.Request) {
+        <span class="cov8" title="1">r.Body = http.MaxBytesReader(w, r.Body, 1&lt;&lt;20)
+        dec := json.NewDecoder(r.Body)
+        dec.DisallowUnknownFields()
+</span>
+        <span class="cov8" title="1">var req request
+        if err := dec.Decode(&amp;req); err != nil </span>{
+                <span class="cov8" title="1">writeError(w, http.StatusBadRequest, "el cuerpo de la petición no es un JSON válido")
+                return
+</span>        }
+        <span class="cov8" title="1">if req.A == nil </span>{
+                <span class="cov8" title="1">writeError(w, http.StatusBadRequest, "el campo 'a' es obligatorio")
+                return
+</span>        }
+
+        <span class="cov8" title="1">result, err := calc.Calculate(req.Operation, *req.A, req.B)
+        switch </span>{
+        case err == nil:
+                <span class="cov8" title="1">writeJSON(w, http.StatusOK, response{Result: result})</span>
+        case errors.Is(err, calc.ErrInvalidOperation), errors.Is(err, calc.ErrMissingOperand):
+                <span class="cov8" title="1">writeError(w, http.StatusBadRequest, err.Error())</span>
+        default: // petición bien formada, pero matemáticamente imposible
+                <span class="cov8" title="1">writeError(w, http.StatusUnprocessableEntity, err.Error())</span>
+        }
+}
+
+func writeError(w http.ResponseWriter, status int, msg string) {
+        <span class="cov8" title="1">writeJSON(w, status, errorResponse{Error: msg})
+</span>}
+
+func writeJSON(w http.ResponseWriter, status int, v any) {
+        <span class="cov8" title="1">w.Header().Set("Content-Type", "application/json")
+        w.WriteHeader(status)
+        _ = json.NewEncoder(w).Encode(v)
+</span>}
+</pre>
+		
+		<pre class="file" id="file1" style="display: none">// Package calc contiene la lógica aritmética pura. No sabe nada de HTTP.
+package calc
+
+import (
+        "errors"
+        "math"
+)
+
+type Operation string
+
+const (
+        Add        Operation = "add"
+        Subtract   Operation = "subtract"
+        Multiply   Operation = "multiply"
+        Divide     Operation = "divide"
+        Power      Operation = "power"
+        Sqrt       Operation = "sqrt"       // unaria: solo usa a
+        Percentage Operation = "percentage" // a percent of b =&gt; a/100*b
+)
+
+var (
+        ErrInvalidOperation = errors.New("operación desconocida")
+        ErrMissingOperand   = errors.New("el operando 'b' es obligatorio para esta operación")
+        ErrDivisionByZero   = errors.New("no se puede dividir entre cero")
+        ErrNegativeSqrt     = errors.New("no existe la raíz cuadrada de un número negativo")
+        ErrNotFinite        = errors.New("el resultado no es un número finito")
+)
+
+// Calculate aplica op sobre a (y sobre b en las operaciones binarias).
+// b es un puntero para distinguir "no enviado" de 0.
+func Calculate(op Operation, a float64, b *float64) (float64, error) {
+        <span class="cov8" title="1">var r float64
+</span>
+        <span class="cov8" title="1">if op == Sqrt </span>{
+                <span class="cov8" title="1">if a &lt; 0 </span>{
+                        <span class="cov8" title="1">return 0, ErrNegativeSqrt
+</span>                }
+                <span class="cov8" title="1">r = math.Sqrt(a)</span>
+        } else {
+                <span class="cov8" title="1">switch op </span>{
+                case Add, Subtract, Multiply, Divide, Power, Percentage:<span class="cov8" title="1"></span>
+                default:
+                        <span class="cov8" title="1">return 0, ErrInvalidOperation</span>
+                }
+                <span class="cov8" title="1">if b == nil </span>{
+                        <span class="cov8" title="1">return 0, ErrMissingOperand
+</span>                }
+                <span class="cov8" title="1">switch op </span>{
+                case Add:
+                        <span class="cov8" title="1">r = a + *b</span>
+                case Subtract:
+                        <span class="cov8" title="1">r = a - *b</span>
+                case Multiply:
+                        <span class="cov8" title="1">r = a * *b</span>
+                case Divide:
+                        <span class="cov8" title="1">if *b == 0 </span>{
+                                <span class="cov8" title="1">return 0, ErrDivisionByZero
+</span>                        }
+                        <span class="cov8" title="1">r = a / *b</span>
+                case Power:
+                        <span class="cov8" title="1">r = math.Pow(a, *b)</span>
+                case Percentage:
+                        <span class="cov8" title="1">r = a / 100 * *b</span>
+                }
+        }
+
+        <span class="cov8" title="1">if math.IsNaN(r) || math.IsInf(r, 0) </span>{
+                <span class="cov8" title="1">return 0, ErrNotFinite
+</span>        }
+        <span class="cov8" title="1">return r, nil</span>
+}
+</pre>
+		
+		<pre class="file" id="file2" style="display: none">package main
+
+import (
+        "log"
+        "net/http"
+        "os"
+        "time"
+
+        "calculator/internal/api"
+)
+
+func main() {
+        <span class="cov0" title="0">port := os.Getenv("PORT")
+        if port == "" </span>{
+                <span class="cov0" title="0">port = "8080"
+</span>        }
+        <span class="cov0" title="0">srv := &amp;http.Server{
+                Addr:              ":" + port,
+                Handler:           api.NewRouter(os.Getenv("STATIC_DIR")),
+                ReadHeaderTimeout: 5 * time.Second,
+                ReadTimeout:       10 * time.Second,
+                WriteTimeout:      10 * time.Second,
+</span>        }
+        <span class="cov0" title="0">log.Printf("listening on %s", srv.Addr)
+        log.Fatal(srv.ListenAndServe())</span>
+}
+</pre>
+		
+		</div>
+	</body>
+	<script>
+	(function() {
+		var files = document.getElementById('files');
+		var visible;
+		files.addEventListener('change', onChange, false);
+		function select(part) {
+			if (visible)
+				visible.style.display = 'none';
+			visible = document.getElementById(part);
+			if (!visible)
+				return;
+			files.value = part;
+			visible.style.display = 'block';
+			location.hash = part;
+		}
+		function onChange() {
+			select(files.value);
+			window.scrollTo(0, 0);
+		}
+		if (location.hash != "") {
+			select(location.hash.substr(1));
+		}
+		if (!visible) {
+			select("file0");
+		}
+	})();
+	</script>
+</html>
